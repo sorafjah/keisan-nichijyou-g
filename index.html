@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>日常の計算問題メーカー</title>
+    <style>
+        /* =========================================
+           基本設定・フラットデザイン（操作パネル用）
+           ========================================= */
+        :root {
+            --primary-color: #00bcd4;
+            --primary-light: #e0f7fa;
+            --primary-dark: #0097a7;
+            --text-color: #333333;
+            --bg-color: #f5fcfd;
+            --white: #ffffff;
+            --border-color: #b2ebf2;
+        }
+
+        body {
+            font-family: 'Hiragino Kaku Gothic ProN', 'BIZ UDPGothic', 'Meiryo', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+            line-height: 1.6;
+        }
+
+        /* 印刷対象外（UIパネル）のスタイル */
+        .no-print {
+            background-color: var(--white);
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+            border-bottom: 3px solid var(--primary-color);
+        }
+
+        .header-title {
+            color: var(--primary-dark);
+            text-align: center;
+            margin-top: 0;
+            font-size: 1.8rem;
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+            align-items: center;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background-color: var(--primary-light);
+            padding: 10px 15px;
+            border-radius: 8px;
+        }
+
+        select, button {
+            font-size: 1rem;
+            padding: 8px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-family: inherit;
+        }
+
+        button {
+            background-color: var(--primary-color);
+            color: var(--white);
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s;
+        }
+
+        button:hover {
+            background-color: var(--primary-dark);
+        }
+
+        .btn-secondary {
+            background-color: var(--white);
+            color: var(--primary-dark);
+            border: 2px solid var(--primary-color);
+        }
+
+        .btn-secondary:hover {
+            background-color: var(--primary-light);
+        }
+
+        /* トースト通知 */
+        .toast {
+            position: fixed;
+            bottom: -50px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: var(--primary-dark);
+            color: var(--white);
+            padding: 12px 24px;
+            border-radius: 30px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            transition: bottom 0.3s ease;
+            z-index: 1000;
+            font-weight: bold;
+        }
+        .toast.show {
+            bottom: 30px;
+        }
+
+        /* =========================================
+           プリント領域のスタイル（グレースケール・12pt）
+           ========================================= */
+        #print-area {
+            max-width: 210mm;
+            margin: 0 auto 40px auto;
+            background-color: var(--white);
+            padding: 20mm 15mm;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            min-height: 297mm;
+            font-size: 12pt;
+            color: #000000;
+        }
+
+        [contenteditable="true"]:hover {
+            outline: 2px dashed #cccccc;
+            background-color: #f9f9f9;
+        }
+
+        .name-field {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 30px;
+            font-size: 14pt;
+        }
+
+        .problem-block {
+            margin-bottom: 40px;
+            padding: 15px;
+            border: 1px solid #999999;
+            border-radius: 8px;
+        }
+
+        .problem-title {
+            font-size: 14pt;
+            font-weight: bold;
+            margin-top: 0;
+            margin-bottom: 10px;
+            color: #000000;
+        }
+
+        .situation {
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        .material-box {
+            background-color: #f5f5f5;
+            border: 1px solid #cccccc;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+        }
+
+        .material-box ul {
+            margin: 0;
+            padding-left: 20px;
+        }
+
+        .note {
+            color: #000000;
+            font-weight: bold;
+            margin-top: 10px;
+            display: inline-block;
+        }
+
+        .question-item {
+            margin-bottom: 25px;
+            padding-left: 10px;
+        }
+
+        .answer-slot {
+            text-align: right;
+            margin-top: 15px;
+            font-size: 14pt;
+        }
+
+        .answer-section {
+            margin-top: 40px;
+        }
+        
+        .answer-block {
+            background-color: #f9f9f9;
+            border-left: 4px solid #666666;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        ruby {
+            ruby-position: over;
+        }
+        rt {
+            font-size: 0.6em;
+            color: #555;
+        }
+
+        /* 印刷時のスタイル */
+        @media print {
+            body {
+                background-color: #fff;
+            }
+            rt {
+                color: #000;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #print-area {
+                box-shadow: none;
+                margin: 0;
+                padding: 0;
+                max-width: 100%;
+            }
+            .problem-block {
+                page-break-inside: avoid;
+            }
+            .page-break-before {
+                page-break-before: always;
+            }
+            [contenteditable="true"]:hover {
+                outline: none;
+                background-color: transparent;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="no-print">
+        <h1 class="header-title">日常の計算問題メーカー</h1>
+        <div class="controls">
+            <div class="control-group">
+                <label for="category">ジャンル:</label>
+                <select id="category">
+                    <option value="all" selected>すべて（ランダム）</option>
+                    <option value="0">レシートと買い物</option>
+                    <option value="1">飲食店・カフェ</option>
+                    <option value="2">会員特典</option>
+                    <option value="3">レシピと材料費</option>
+                    <option value="4">イベントとチケット</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label for="num-problems">問題数:</label>
+                <select id="num-problems">
+                    <option value="1">1問</option>
+                    <option value="2">2問</option>
+                    <option value="3" selected>3問</option>
+                    <option value="4">4問</option>
+                    <option value="5">5問</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label for="difficulty">難しさ:</label>
+                <select id="difficulty">
+                    <option value="easy">やさしい</option>
+                    <option value="normal" selected>ふつう</option>
+                    <option value="hard">むずかしい</option>
+                </select>
+            </div>
+            <button onclick="generateWorksheet()">問題を新しく作る</button>
+            <button id="btn-toggle-answer" class="btn-secondary" onclick="toggleAnswer()">解答を表示する</button>
+            <button class="btn-secondary" onclick="copyWorksheetHTML()">HTMLをコピーする</button>
+        </div>
+        <p style="text-align: center; font-size: 0.9em; margin-top: 15px;">
+            ※生成された文章や数字は、クリックして自由に書き換えることができます。<br>
+            ※HTMLコピーは、解答の表示状態に関わらずプリント領域全体のHTMLソースをコピーします。
+        </p>
+    </div>
+
+    <div id="toast" class="toast">メッセージ</div>
+
+    <div id="print-area" contenteditable="true">
+        <div class="name-field needs-ruby">
+            {名前|なまえ}：＿＿＿＿＿＿＿＿＿＿＿＿＿＿
+        </div>
+
+        <div id="worksheet-content"></div>
+
+        <div id="answer-section-container" class="page-break-before answer-section" style="display: none;">
+            <h2 class="needs-ruby" style="text-align: center; font-size: 14pt; margin-bottom: 30px;">{解答|かいとう}と{解説|かいせつ}</h2>
+            <div id="answer-content"></div>
+        </div>
+    </div>
+
+    <script>
+        // ふりがな（ルビ）変換ユーティリティ
+        function r(text) {
+            if (!text) return "";
+            return text.replace(/\{([^|]+)\|([^}]+)\}/g, '<ruby>$1<rt>$2</rt></ruby>');
+        }
+
+        // 乱数・ランダム要素取得ユーティリティ
+        function getRandomInt(min, max, step = 1) {
+            const range = Math.floor((max - min) / step) + 1;
+            return min + Math.floor(Math.random() * range) * step;
+        }
+
+        function getRandomItem(arr) {
+            return arr[Math.floor(Math.random() * arr.length)];
+        }
+
+        // ランダム単語辞書
+        const dict = {
+            names: ["{太郎|たろう}", "{花子|はなこ}", "{健太|けんた}", "{結衣|ゆい}", "{翔太|しょうた}", "{さくら|さくら}"],
+            shops: ["スーパー", "コンビニ", "ドラッグストア", "{八百屋|やおや}"],
+            itemsFood: ["{林檎|りんご}", "{蜜柑|みかん}", "パン", "お{弁当|べんとう}", "お{菓子|かし}"],
+            itemsDrink: ["{牛乳|ぎゅうにゅう}", "ジュース", "お{茶|ちゃ}", "{水|みず}"],
+            restaurants: ["ファミレス", "ハンバーガー{屋|や}", "カフェ", "うどん{屋|や}", "レストラン"],
+            dishes: ["ハンバーグ", "パスタ", "カレー", "うどん", "ピザ"],
+            sides: ["サラダ", "スープ", "ポテト", "デザート"],
+            facilities: ["プール", "{遊園地|ゆうえんち}", "{映画館|えいがかん}", "{水族館|すいぞくかん}", "{動物園|どうぶつえん}"],
+            recipes: ["カレーライス", "シチュー", "肉じゃが", "ハンバーグ"],
+            meats: ["お{肉|にく}", "ひき{肉|にく}", "{鶏肉|とりにく}"],
+            vegs: ["じゃがいも", "にんじん", "たまねぎ"]
+        };
+
+        let isAnswerVisible = false;
+
+        /* =========================================
+           問題生成ロジック（難易度で完全に分岐）
+           ========================================= */
+        const problemGenerators = [
+            // 1. レシートと買い物
+            {
+                generate: (diff) => {
+                    let person = getRandomItem(dict.names);
+                    let shop = getRandomItem(dict.shops);
+                    let itemA = getRandomItem(dict.itemsFood);
+                    let itemB = getRandomItem(dict.itemsDrink);
+                    
+                    if (diff === 'easy') {
+                        let priceA = getRandomInt(1, 3) * 100; // 100, 200, 300
+                        let priceB = getRandomInt(1, 2) * 100 + 50; // 150, 250
+                        let discount = 50;
+                        
+                        return {
+                            category: r("レシートと{買|か}い{物|もの}"),
+                            situation: r(`${person}さんは、${shop}へお{使|つか}いに{行|い}きました。`),
+                            material: r(`<ul><li>${itemA} 1つ： ${priceA}{円|えん}</li><li>${itemB} 1つ： ${priceB}{円|えん}</li></ul><span class="note">※ただし、${itemA}と${itemB}を{一緒|いっしょ}に{買|か}うと、{合計|ごうけい}から ${discount}{円|えん}{引|ひ}きになります。</span>`),
+                            questions: [
+                                {
+                                    q: r(`${itemA}と${itemB}を1つずつ{買|か}うと、いくらですか。`),
+                                    a: r(`【{計算|けいさん}】 ${priceA} + ${priceB} = ${priceA+priceB}。<br>セットで${discount}{円引|えんび}きになるので、${priceA+priceB} - ${discount} = ${priceA+priceB-discount}。<br>【{答|こた}え】 ${priceA+priceB-discount}{円|えん}`)
+                                },
+                                {
+                                    q: r(`1000{円札|えんさつ}を{出|だ}して、両方を1つずつ{買|か}いました。お{釣|つ}りはいくらですか。`),
+                                    a: r(`【{計算|けいさん}】 代金は${priceA+priceB-discount}{円|えん}です。<br>1000 - ${priceA+priceB-discount} = ${1000 - (priceA+priceB-discount)}。<br>【{答|こた}え】 ${1000 - (priceA+priceB-discount)}{円|えん}`)
+                                }
+                            ]
+                        };
+                    } else if (diff === 'normal') {
+                        let priceA = getRandomInt(12, 18) * 10;
+                        let priceB = getRandomInt(8, 15) * 10;
+                        let target = getRandomInt(5, 8) * 100;
+                        let discount = 100;
+                        let amountA = getRandomInt(2, 4);
+                        let amountB = getRandomInt(2, 4);
+                        
+                        return {
+                            category: r("レシートと{買|か}い{物|もの}"),
+                            situation: r(`${person}さんは、${shop}で{買|か}い{物|もの}をしています。`),
+                            material: r(`<ul><li>${itemA} 1つ： ${priceA}{円|えん}</li><li>${itemB} 1つ： ${priceB}{円|えん}</li></ul><span class="note">※ただし、お{会計|かいけい}の{合計|ごうけい}が ${target}{円|えん}を{超|こ}えると、レジで ${discount}{円|えん}{引|ひ}きになるクーポンが{使|つか}えます。</span>`),
+                            questions: [
+                                {
+                                    q: r(`${itemA}を ${amountA}つ、${itemB}を ${amountB}つ{買|か}うと、お{金|かね}はいくらになりますか。`),
+                                    a: r(`【{計算|けいさん}】 ${itemA}は ${priceA} × ${amountA} = ${priceA*amountA}。<br>${itemB}は ${priceB} × ${amountB} = ${priceB*amountB}。<br>あわせて ${priceA*amountA + priceB*amountB}{円|えん}。<br>これは${target}{円|えん}を${(priceA*amountA + priceB*amountB) > target ? "{超|こ}えるのでクーポンが{使|つか}えます。<br>" + (priceA*amountA + priceB*amountB) + " - " + discount + " = " + ((priceA*amountA + priceB*amountB)-discount) : "{超|こ}えないのでそのままです。"} <br>【{答|こた}え】 ${(priceA*amountA + priceB*amountB) > target ? (priceA*amountA + priceB*amountB)-discount : (priceA*amountA + priceB*amountB)}{円|えん}`)
+                                },
+                                {
+                                    q: r(`${itemA}だけを{買|か}って、クーポンを{使|つか}うには、{最低|さいてい}でもいくつ{買|か}う{必要|ひつよう}がありますか。`),
+                                    a: r(`【{計算|けいさん}】 ${target} ÷ ${priceA} = ${target/priceA}。 ${Math.floor(target/priceA)}{個|こ}だと ${priceA * Math.floor(target/priceA)}{円|えん}で${target}{円|えん}に{届|とど}かないので、${Math.ceil(target/priceA)}{個|こ}{必要|ひつよう}です。<br>【{答|こた}え】 ${Math.ceil(target/priceA)}{個|こ}`)
+                                }
+                            ]
+                        };
+                    } else { // hard
+                        let priceA = getRandomInt(110, 150);
+                        let priceB = getRandomInt(90, 130);
+                        
+                        return {
+                            category: r("レシートと{買|か}い{物|もの}"),
+                            situation: r(`${person}さんは、${shop}で{買|か}い{物|もの}をします。（※{消費税|しょうひぜい}はすべて10%とします）`),
+                            material: r(`<ul><li>${itemA}（{税抜|ぜいぬ}き）： ${priceA}{円|えん}</li><li>${itemB}（{税抜|ぜいぬ}き）： ${priceB}{円|えん}</li></ul><span class="note">※ただし、${itemA}を 3つ{買|か}うごとに、1つが「おまけ（{無料|むりょう}）」になります。（{例|れい}：3つレジに{持|も}っていくと2つ分の{値段|ねだん}になる）</span>`),
+                            questions: [
+                                {
+                                    q: r(`${itemA}を 5つ、${itemB}を 3つ{買|か}ったときの、{税込|ぜいこ}みの{合計金額|ごうけいきんがく}はいくらですか。（1{円未満|えんみまん}の{端数|はすう}は{切|き}り{捨|す}て）`),
+                                    a: r(`【{計算|けいさん}】 ${itemA}5つのうち、3つごとに1つ{無料|むりょう}なので、お{金|かね}を{払|はら}うのは 4つ分です。 ${priceA} × 4 = ${priceA*4}{円|えん}。<br>${itemB}3つは ${priceB} × 3 = ${priceB*3}{円|えん}。<br>{税抜|ぜいぬ}き{合計|ごうけい}は ${priceA*4 + priceB*3}{円|えん}。<br>{消費税|しょうひぜい}10%をかけると、 ${(priceA*4 + priceB*3)} × 1.1 = ${((priceA*4 + priceB*3)*1.1)}。<br>端数を切り捨てて、${Math.floor((priceA*4 + priceB*3)*1.1)}{円|えん}。<br>【{答|こた}え】 ${Math.floor((priceA*4 + priceB*3)*1.1)}{円|えん}`)
+                                }
+                            ]
+                        };
+                    }
+                }
+            },
+            // 2. 飲食店・カフェ
+            {
+                generate: (diff) => {
+                    let person = getRandomItem(dict.names);
+                    let rest = getRandomItem(dict.restaurants);
+                    let dish = getRandomItem(dict.dishes);
+                    let side = getRandomItem(dict.sides);
+                    
+                    if (diff === 'easy') {
+                        let dishPrice = getRandomInt(5, 8) * 100;
+                        let sidePrice = getRandomInt(2, 3) * 100;
+                        let setPrice = dishPrice + sidePrice - 100;
+                        
+                        return {
+                            category: r("{飲食店|いんしょくてん}・カフェ"),
+                            situation: r(`${person}さんは、${rest}に{来|き}ました。`),
+                            material: r(`<ul><li>${dish}{単品|たんぴん}： ${dishPrice}{円|えん}</li><li>${side}{単品|たんぴん}： ${sidePrice}{円|えん}</li><li>お{得|とく}セット（${dish}＋${side}）： ${setPrice}{円|えん}</li></ul><span class="note">※ただし、お{得|とく}セットを{頼|たの}むと、おもちゃが1つ{無料|むりょう}でもらえます。</span>`),
+                            questions: [
+                                {
+                                    q: r(`それぞれ{単品|たんぴん}で{買|か}うより、お{得|とく}セットはいくら{安|やす}いですか。`),
+                                    a: r(`【{計算|けいさん}】 ${dishPrice} + ${sidePrice} = ${dishPrice+sidePrice}。 ${dishPrice+sidePrice} - ${setPrice} = ${(dishPrice+sidePrice)-setPrice}。<br>【{答|こた}え】 ${(dishPrice+sidePrice)-setPrice}{円|えん}`)
+                                }
+                            ]
+                        };
+                    } else if (diff === 'normal') {
+                        let dishPrice = getRandomInt(8, 12) * 100;
+                        let drinkPrice = getRandomInt(3, 4) * 100;
+                        let discount = drinkPrice / 2;
+                        
+                        return {
+                            category: r("{飲食店|いんしょくてん}・カフェ"),
+                            situation: r(`${person}さんたちは 4{人|にん}で ${rest} にランチに{行|い}きました。`),
+                            material: r(`<ul><li>${dish}セット： ${dishPrice}{円|えん}</li><li>食後のドリンク： ${drinkPrice}{円|えん}</li></ul><span class="note">※ただし、${dish}セットをご{注文|ちゅうもん}の{方|かた}は、食後のドリンクが ${discount}{円引|えんび}きになります。</span>`),
+                            questions: [
+                                {
+                                    q: r(`4{人全員|にんぜんいん}が${dish}セットを{頼|たの}み、そのうち 3{人|にん}が食後のドリンクも{頼|たの}みました。{全員|ぜんいん}の{合計|ごうけい}はいくらですか。`),
+                                    a: r(`【{計算|けいさん}】 セット4つで ${dishPrice} × 4 = ${dishPrice*4}{円|えん}。<br>ドリンクは割引されて ${drinkPrice} - ${discount} = ${drinkPrice-discount}{円|えん}になります。<br>ドリンク3人分は、${drinkPrice-discount} × 3 = ${ (drinkPrice-discount) * 3 }{円|えん}。<br>すべて{足|た}すと、 ${dishPrice*4} + ${ (drinkPrice-discount) * 3 } = ${ dishPrice*4 + (drinkPrice-discount) * 3 }。<br>【{答|こた}え】 ${ dishPrice*4 + (drinkPrice-discount) * 3 }{円|えん}`)
+                                }
+                            ]
+                        };
+                    } else { // hard
+                        let total = getRandomInt(45, 60) * 100;
+                        let people = getRandomInt(4, 6);
+                        
+                        return {
+                            category: r("{飲食店|いんしょくてん}・カフェ"),
+                            situation: r(`${person}さんたちは ${people}{人|にん}で ${rest} で{食事|しょくじ}をしました。`),
+                            material: r(`<ul><li>{食事代|しょくじだい}の{合計|ごうけい}： ${total}{円|えん}</li></ul><span class="note">※ただし、午後10時を{過|す}ぎたため、{深夜料金|しんやりょうきん}として{食事代|しょくじだい}の合計の 10% が{追加|ついか}でかかります。</span>`),
+                            questions: [
+                                {
+                                    q: r(`{深夜料金|しんやりょうきん}を{含|ふく}めた{総額|そうがく}を、${people}{人|にん}で{割|わ}り{勘|かん}（{同|おな}じ{額|がく}ずつ{払|はら}う）すると、1{人|にん}あたりいくらになりますか。`),
+                                    a: r(`【{計算|けいさん}】 {深夜料金|しんやりょうきん}は ${total} × 0.1 = ${total*0.1}{円|えん}。<br>{総額|そうがく}は ${total} + ${total*0.1} = ${total*1.1}{円|えん}。<br>これを${people}人で割るので、 ${total*1.1} ÷ ${people} = ${(total*1.1)/people}。<br>【{答|こた}え】 ${(total*1.1)/people}{円|えん}`)
+                                }
+                            ]
+                        };
+                    }
+                }
+            },
+            // 3. 会員特典
+            {
+                generate: (diff) => {
+                    let person = getRandomItem(dict.names);
+                    let facility = getRandomItem(dict.facilities);
+                    
+                    if (diff === 'easy') {
+                        let normal = getRandomInt(6, 9) * 100;
+                        let member = normal - 200;
+                        let fee = 500;
+                        
+                        return {
+                            category: r("{会員特典|かいいんとくてん}"),
+                            situation: r(`${person}さんは、${facility}へ{遊|あそ}びに{行|い}きます。`),
+                            material: r(`<ul><li>{入会金|にゅうかいきん}： ${fee}{円|えん}</li><li>{通常|つうじょう}の{料金|りょうきん}（1{回|かい}）： ${normal}{円|えん}</li><li>{会員|かいいん}の{料金|りょうきん}（1{回|かい}）： ${member}{円|えん}</li></ul><span class="note">※ただし、{会員|かいいん}になった{日|ひ}の1{回目|かいめ}は {無料|むりょう}（0{円|えん}）で{遊|あそ}べます。</span>`),
+                            questions: [
+                                {
+                                    q: r(`{会員|かいいん}になって、{最初|さいしょ}の{日|ひ}に{遊|あそ}ぶには、いくらかかりますか。`),
+                                    a: r(`【{計算|けいさん}】 {入会金|にゅうかいきん}の ${fee}{円|えん}だけかかり、{料金|りょうきん}は0{円|えん}です。<br>【{答|こた}え】 ${fee}{円|えん}`)
+                                },
+                                {
+                                    q: r(`2{回|かい}{遊|あそ}びに{行|い}く{場合|ばあい}、{会員|かいいん}になるのと ならないのでは、どちらがいくら{安|やす}いですか。`),
+                                    a: r(`【{計算|けいさん}】 ならない場合： ${normal} × 2 = ${normal*2}{円|えん}。<br>なる場合： ${fee} + 0 + ${member} = ${fee+member}{円|えん}。<br>${Math.abs((normal*2) - (fee+member))}{円|えん}の差。<br>【{答|こた}え】 ${(normal*2) > (fee+member) ? "会員になる" : "会員にならない"}ほうが、${Math.abs((normal*2) - (fee+member))}{円|えん}{安|やす}い。`)
+                                }
+                            ]
+                        };
+                    } else if (diff === 'normal') {
+                        let normal = getRandomInt(10, 15) * 100;
+                        let member = normal - 400;
+                        let fee = getRandomInt(12, 18) * 100; // 年会費
+                        
+                        return {
+                            category: r("{会員特典|かいいんとくてん}"),
+                            situation: r(`${person}さんは、${facility}の年間パスポート（{年会費|ねんかいひ}）を{買|か}うか{迷|まよ}っています。`),
+                            material: r(`<ul><li>{年会費|ねんかいひ}： ${fee}{円|えん}</li><li>{通常|つうじょう}の{料金|りょうきん}（1{回|かい}）： ${normal}{円|えん}</li><li>{会員|かいいん}の{料金|りょうきん}（1{回|かい}）： ${member}{円|えん}</li></ul><span class="note">※ただし、{年会費|ねんかいひ}を{払|はら}うと、1年間いつでも{会員料金|かいいんりょうきん}で{入|はい}れます。（1回目は無料ではありません）</span>`),
+                            questions: [
+                                {
+                                    q: r(`1年間に何{回以上|かいいじょう} ${facility} に{行|い}けば、{会員|かいいん}になったほうが お得（{安|やす}く）になりますか。`),
+                                    a: r(`【{計算|けいさん}】 1回行くごとに、${normal} - ${member} = ${normal-member}{円|えん} お得になります。<br>{年会費|ねんかいひ}${fee}{円|えん}のモトを取るには、 ${fee} ÷ ${normal-member} = ${fee/(normal-member)}。<br>${Math.floor(fee/(normal-member))}{回|かい}だと損をしてしまうので、${Math.ceil(fee/(normal-member))}{回|かい}以上行く必要があります。<br>【{答|こた}え】 ${Math.ceil(fee/(normal-member))}{回以上|かいいじょう}`)
+                                }
+                            ]
+                        };
+                    } else { // hard
+                        let price = getRandomInt(30, 50) * 1000; // 高額商品
+                        let shop = getRandomItem(dict.shops);
+                        
+                        return {
+                            category: r("{会員特典|かいいんとくてん}"),
+                            situation: r(`${person}さんは、${shop}で ${price}{円|えん}の家電を{買|か}います。`),
+                            material: r(`<ul><li>ポイントカード： {買|か}い{物金額|ものきんがく}の 10% がポイントとして{貯|た}まります。</li><li>ポイントの{使|つか}い{道|みち}： 1ポイント＝1{円|えん} として、次回の{買|か}い{物|もの}から{使|つか}えます。</li></ul><span class="note">※ただし、ポイントを{使|つか}って{払|はら}った分の{金額|きんがく}には、新しいポイントはつきません。</span>`),
+                            questions: [
+                                {
+                                    q: r(`${price}{円|えん}の家電を{買|か}った後、もらったポイントをすべて{使|つか}って 別の商品 を{買|か}いました。もらったポイントの分だけで{買|か}えるのは、最大いくらの商品ですか。`),
+                                    a: r(`【{計算|けいさん}】 ${price}円の10%のポイントがもらえます。<br>${price} × 0.10 = ${price*0.1} ポイント。<br>1ポイント1円なので、${price*0.1}円分の買い物ができます。<br>【{答|こた}え】 ${price*0.1}{円|えん}`)
+                                }
+                            ]
+                        };
+                    }
+                }
+            },
+            // 4. レシピと材料費
+            {
+                generate: (diff) => {
+                    let dish = getRandomItem(dict.recipes);
+                    let meat = getRandomItem(dict.meats);
+                    let veg = getRandomItem(dict.vegs);
+                    
+                    if (diff === 'easy') {
+                        let meatPrice = getRandomInt(2, 4) * 100;
+                        let vegPrice = getRandomInt(1, 2) * 100;
+                        
+                        return {
+                            category: r("レシピと{材料費|ざいりょうひ}"),
+                            situation: r(`${dish}を 2{人分|にんぶん}{作|つく}ります。`),
+                            material: r(`<ul><li>レシピ（2{人分|にんぶん}）： ${meat} ${meatPrice}{円|えん}分、${veg} ${vegPrice}{円|えん}分</li></ul><span class="note">※ただし、{調味料|ちょうみりょう}の{代金|だいきん}は{考|かんが}えないものとします。</span>`),
+                            questions: [
+                                {
+                                    q: r(`6{人分|にんぶん}の ${dish} を{作|つく}るには、材料費は{全部|ぜんぶ}でいくらかかりますか。`),
+                                    a: r(`【{計算|けいさん}】 2人分の費用は ${meatPrice} + ${vegPrice} = ${meatPrice+vegPrice}円。<br>6人分は、2人分の 3倍 なので、 ${meatPrice+vegPrice} × 3 = ${(meatPrice+vegPrice)*3}。<br>【{答|こた}え】 ${(meatPrice+vegPrice)*3}{円|えん}`)
+                                }
+                            ]
+                        };
+                    } else if (diff === 'normal') {
+                        let meatPrice = getRandomInt(12, 16) * 10; // 100gあたりの値段
+                        let numPeople = 4;
+                        let reqMeat = 250; // 必要なグラム数
+                        
+                        return {
+                            category: r("レシピと{材料費|ざいりょうひ}"),
+                            situation: r(`${dish}を ${numPeople}{人分|にんぶん}{作|つく}ります。`),
+                            material: r(`<ul><li>レシピ（${numPeople}{人分|にんぶん}）： ${meat} ${reqMeat}g、${veg} 3{個|こ}</li><li>お店の{値段|ねだん}： ${meat} 100gあたり ${meatPrice}{円|えん}、${veg} 1{個|こ} 50{円|えん}</li></ul><span class="note">※ただし、${meat}は「200gパック（${meatPrice * 2}{円|えん}）」でしか{売|う}っていません。ばら{売|う}りはありません。</span>`),
+                            questions: [
+                                {
+                                    q: r(`レシピ通りに${numPeople}{人分|にんぶん}を{作|つく}るために、お店で{最低限必要|さいていげんひつよう}な買い物をすると、いくらかかりますか。`),
+                                    a: r(`【{計算|けいさん}】 ${meat}は${reqMeat}g必要ですが、200gパックしかないので、2パック(400g)買う必要があります。<br>2パックの値段は ${meatPrice * 2} × 2 = ${meatPrice*4}円。<br>${veg}は 3個なので 50 × 3 = 150円。<br>${meatPrice*4} + 150 = ${meatPrice*4 + 150}。<br>【{答|こた}え】 ${meatPrice*4 + 150}{円|えん}`)
+                                }
+                            ]
+                        };
+                    } else { // hard
+                        let meatPrice = getRandomInt(128, 158); // 中途半端な値段
+                        let reqMeat = getRandomInt(3, 5) * 100; 
+                        let discount = 20; // 20%オフ
+                        
+                        return {
+                            category: r("レシピと{材料費|ざいりょうひ}"),
+                            situation: r(`夕食の ${dish} のために、スーパーで ${meat} を{買|か}います。`),
+                            material: r(`<ul><li>${meat}の{値段|ねだん}： 100gあたり ${meatPrice}{円|えん}</li></ul><span class="note">※ただし、夕方のタイムセールで、表示価格から ${discount}％引き になります。（消費税は考えないものとします）</span>`),
+                            questions: [
+                                {
+                                    q: r(`${meat}を ${reqMeat}g {買|か}うと、タイムセールではいくらになりますか。（1{円未満|えんみまん}の{端数|はすう}は{切|き}り{捨|す}て）`),
+                                    a: r(`【{計算|けいさん}】 まず割引前の値段を出します。 ${reqMeat}g は 100gの ${reqMeat/100}倍です。<br>${meatPrice} × ${reqMeat/100} = ${meatPrice * (reqMeat/100)}円。<br>${discount}％引き ということは、元の値段の ${(100-discount)}％ (0.${100-discount}) を払うということです。<br>${meatPrice * (reqMeat/100)} × 0.${100-discount} = ${meatPrice * (reqMeat/100) * (100-discount)/100}。<br>端数を切り捨てて、${Math.floor(meatPrice * (reqMeat/100) * (100-discount)/100)}円。<br>【{答|こた}え】 ${Math.floor(meatPrice * (reqMeat/100) * (100-discount)/100)}{円|えん}`)
+                                }
+                            ]
+                        };
+                    }
+                }
+            },
+            // 5. イベントとチケット
+            {
+                generate: (diff) => {
+                    let person = getRandomItem(dict.names);
+                    let event = getRandomItem(dict.facilities);
+                    
+                    if (diff === 'easy') {
+                        let adult = getRandomInt(15, 20) * 100;
+                        let child = adult / 2;
+                        let advanceDiscount = 300;
+                        
+                        return {
+                            category: r("イベントとチケット"),
+                            situation: r(`${person}さんの{家族|かぞく}が ${event} へ{行|い}きます。`),
+                            material: r(`<ul><li>{大人|おとな}（{当日券|とうじつけん}）： ${adult}{円|えん}</li><li>{子|こ}ども（{当日券|とうじつけん}）： ${child}{円|えん}</li></ul><span class="note">※ただし、{前日|ぜんじつ}までに「{前売|まえう}り{券|けん}」を{買|か}うと、1{枚|まい}につき ${advanceDiscount}{円|えん}{安|やす}くなります。</span>`),
+                            questions: [
+                                {
+                                    q: r(`{大人|おとな} 1{人|にん}、{子|こ}ども 2{人|にん}で、{全員|ぜんいん}「{前売|まえう}り{券|けん}」を{買|か}いました。{合計|ごうけい}はいくらですか。`),
+                                    a: r(`【{計算|けいさん}】 {大人|おとな}の{前売|まえう}り券は ${adult} - ${advanceDiscount} = ${adult-advanceDiscount}円。<br>{子|こ}どもの{前売|まえう}り券は ${child} - ${advanceDiscount} = ${child-advanceDiscount}円が2人分で ${(child-advanceDiscount)*2}円。<br>${adult-advanceDiscount} + ${(child-advanceDiscount)*2} = ${(adult-advanceDiscount) + ((child-advanceDiscount)*2)}。<br>【{答|こた}え】 ${(adult-advanceDiscount) + ((child-advanceDiscount)*2)}{円|えん}`)
+                                }
+                            ]
+                        };
+                    } else if (diff === 'normal') {
+                        let adult = getRandomInt(20, 30) * 100;
+                        let child = adult / 2;
+                        let groupCount = 10;
+                        let groupDiscount = 500;
+                        
+                        return {
+                            category: r("イベントとチケット"),
+                            situation: r(`${event} へ{子|こ}ども会で{遊|あそ}びに{行|い}きます。`),
+                            material: r(`<ul><li>{大人|おとな}（{通常|つうじょう}）： ${adult}{円|えん}</li><li>{子|こ}ども（{通常|つうじょう}）： ${child}{円|えん}</li></ul><span class="note">※ただし、{大人|おとな}と{子|こ}どもあわせて ${groupCount}{人以上|にんいじょう}の「{団体|だんたい}」で{入|はい}ると、1{人|にん}につき ${groupDiscount}{円引|えんび}き になります。</span>`),
+                            questions: [
+                                {
+                                    q: r(`{大人|おとな} 3{人|にん}、{子|こ}ども 8{人|にん} で{行|い}きました。{全員|ぜんいん}の入場料の{合計|ごうけい}はいくらですか。`),
+                                    a: r(`【{計算|けいさん}】 全員で 3 + 8 = 11人 なので団体割引（1人${groupDiscount}円引き）が使えます。<br>{大人|おとな}は ${adult} - ${groupDiscount} = ${adult-groupDiscount}円 が3人分で ${(adult-groupDiscount)*3}円。<br>{子|こ}どもは ${child} - ${groupDiscount} = ${child-groupDiscount}円 が8人分で ${(child-groupDiscount)*8}円。<br>${(adult-groupDiscount)*3} + ${(child-groupDiscount)*8} = ${(adult-groupDiscount)*3 + (child-groupDiscount)*8}。<br>【{答|こた}え】 ${(adult-groupDiscount)*3 + (child-groupDiscount)*8}{円|えん}`)
+                                }
+                            ]
+                        };
+                    } else { // hard
+                        let adult = getRandomInt(25, 40) * 100;
+                        let couponPercent = 20;
+                        let advanceDiscount = 200;
+                        
+                        return {
+                            category: r("イベントとチケット"),
+                            situation: r(`${person}さんは、${event} のチケットをインターネットで{買|か}います。`),
+                            material: r(`<ul><li>チケット{定価|ていか}： ${adult}{円|えん}</li><li>ネット{前売|まえう}り割引： 定価から ${advanceDiscount}{円引|えんび}き</li></ul><span class="note">※ただし、スマートフォンの「${couponPercent}％オフ クーポン」を{使|つか}うことができます。クーポンは、前売り割引が引かれたあとの金額 から ${couponPercent}％引きになります。</span>`),
+                            questions: [
+                                {
+                                    q: r(`ネット{前売|まえう}り割引とクーポンの 両方を{使|つか}って 2{枚|まい} チケットを{買|か}いました。{合計|ごうけい}でいくら{払|はら}いますか。`),
+                                    a: r(`【{計算|けいさん}】 まず前売り割引を引きます。 ${adult} - ${advanceDiscount} = ${adult-advanceDiscount}円。<br>次に、そこから${couponPercent}％オフ（=元の${100-couponPercent}％の値段）になります。<br>${adult-advanceDiscount} × 0.${100-couponPercent} = ${(adult-advanceDiscount) * (100-couponPercent)/100}円。<br>これが1枚の値段なので、2枚分は ${(adult-advanceDiscount) * (100-couponPercent)/100} × 2 = ${(adult-advanceDiscount) * (100-couponPercent)/100 * 2}。<br>【{答|こた}え】 ${(adult-advanceDiscount) * (100-couponPercent)/100 * 2}{円|えん}`)
+                                }
+                            ]
+                        };
+                    }
+                }
+            }
+        ];
+
+        /* =========================================
+           UI・DOM操作処理
+           ========================================= */
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('.needs-ruby').forEach(el => {
+                el.innerHTML = r(el.innerHTML);
+            });
+            generateWorksheet();
+        });
+
+        function generateWorksheet() {
+            const numProblems = parseInt(document.getElementById('num-problems').value, 10);
+            const difficulty = document.getElementById('difficulty').value;
+            const categorySelect = document.getElementById('category').value;
+            
+            const worksheetContent = document.getElementById('worksheet-content');
+            const answerContent = document.getElementById('answer-content');
+            
+            worksheetContent.innerHTML = '';
+            answerContent.innerHTML = '';
+
+            for (let i = 0; i < numProblems; i++) {
+                let genIndex;
+                if (categorySelect === 'all') {
+                    genIndex = getRandomInt(0, problemGenerators.length - 1);
+                } else {
+                    genIndex = parseInt(categorySelect, 10);
+                }
+                const problemData = problemGenerators[genIndex].generate(difficulty);
+                
+                const problemBlock = document.createElement('div');
+                problemBlock.className = 'problem-block';
+                
+                let qHtml = `<h3 class="problem-title">${r("【{問|とい}")} ${i + 1}】 ${problemData.category}</h3>
+                             <p class="situation">${problemData.situation}</p>
+                             <div class="material-box">${problemData.material}</div>`;
+                
+                problemData.questions.forEach((qObj, qIndex) => {
+                    qHtml += `<div class="question-item">
+                                <div>(${qIndex + 1}) ${qObj.q}</div>
+                                <div class="answer-slot">（　　　　　　　　　　　　　　　　　）</div>
+                              </div>`;
+                });
+                problemBlock.innerHTML = qHtml;
+                worksheetContent.appendChild(problemBlock);
+
+                const answerBlock = document.createElement('div');
+                answerBlock.className = 'answer-block';
+                
+                let aHtml = `<h3 class="problem-title">${r("【{問|とい}")} ${i + 1}】 の${r("{解答|かいとう}")}</h3>`;
+                problemData.questions.forEach((qObj, qIndex) => {
+                    aHtml += `<div style="margin-bottom:15px;">
+                                <strong>(${qIndex + 1})</strong><br>
+                                ${qObj.a}
+                              </div>`;
+                });
+                answerBlock.innerHTML = aHtml;
+                answerContent.appendChild(answerBlock);
+            }
+
+            if (isAnswerVisible) {
+                toggleAnswer();
+            }
+        }
+
+        function toggleAnswer() {
+            const answerSection = document.getElementById('answer-section-container');
+            const toggleBtn = document.getElementById('btn-toggle-answer');
+            
+            isAnswerVisible = !isAnswerVisible;
+            
+            if (isAnswerVisible) {
+                answerSection.style.display = 'block';
+                toggleBtn.textContent = '解答を隠す';
+            } else {
+                answerSection.style.display = 'none';
+                toggleBtn.textContent = '解答を表示する';
+            }
+        }
+
+        function copyWorksheetHTML() {
+            const printArea = document.getElementById('print-area');
+            const htmlContent = printArea.innerHTML;
+            
+            const textArea = document.createElement("textarea");
+            textArea.value = htmlContent;
+            document.body.appendChild(textArea);
+            textArea.select();
+            
+            try {
+                document.execCommand('copy');
+                showToast('HTMLソースをコピーしました！');
+            } catch (err) {
+                console.error('コピーに失敗しました:', err);
+                showToast('コピーに失敗しました');
+            }
+            
+            document.body.removeChild(textArea);
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+    </script>
+</body>
+</html>
